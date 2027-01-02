@@ -13,31 +13,29 @@ header{background:#087f5b;color:white;padding:17px}
 header a{color:white;text-decoration:none}
 main{max-width:750px;margin:auto;padding:16px}
 .banner{background:#e2f4e9;border-radius:18px;padding:22px;text-align:center}
-.banner .emoji{font-size:55px}
-.banner h1{margin:10px 0}
+.emoji{font-size:50px}
+h1{font-size:23px}
 .muted{color:#718078;font-size:13px}
 h2{font-size:19px;margin-top:25px}
 .products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .product{background:white;border:1px solid #e6eee9;border-radius:15px;padding:14px}
-.product .photo{height:90px;background:#edf6f0;border-radius:12px;display:grid;place-items:center;font-size:40px}
-.product h3{font-size:15px;margin:12px 0 7px}
+.photo{height:90px;background:#edf6f0;border-radius:12px;display:grid;place-items:center;font-size:40px}
+.product h3{font-size:15px}
 .price{font-weight:bold;color:#087f5b}
-.product button{width:100%;margin-top:12px;background:#087f5b;color:white;border:0;border-radius:10px;padding:11px}
-.cart{position:sticky;bottom:0;background:white;padding:13px;border-top:1px solid #ddd;display:flex;justify-content:space-between;align-items:center}
-.cart button{background:#087f5b;color:white;border:0;padding:12px 18px;border-radius:10px}
+.product button,.checkout{width:100%;margin-top:12px;background:#087f5b;color:white;border:0;border-radius:10px;padding:12px;font-weight:bold}
+.cart{position:sticky;bottom:0;background:white;padding:13px;border-top:1px solid #ddd;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cart button{background:#087f5b;color:white;border:0;padding:12px;border-radius:10px}
 @media(max-width:390px){.products{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header>
-<a href="index.html">← العودة إلى أوردرنا</a>
-</header>
+<header><a href="index.html">← العودة إلى أوردرنا</a></header>
 
 <main>
 <section class="banner">
 <div class="emoji" id="shopIcon">🍽️</div>
-<h1 id="shopName">مطعم الذوق الشامي</h1>
-<p class="muted">أهلاً بك! اختر الأصناف التي ترغب بها.</p>
+<h1 id="shopName">المحل</h1>
+<p class="muted">اختر الأصناف التي ترغب بها</p>
 </section>
 
 <h2>قائمة الأصناف</h2>
@@ -45,14 +43,11 @@ h2{font-size:19px;margin-top:25px}
 </main>
 
 <div class="cart">
-<div>🛒 <span id="count">0</span> صنف</div>
-<button onclick="showCart()">عرض السلة</button>
+<div>🛒 <span id="count">0</span> قطعة</div>
+<button onclick="goCheckout()">إتمام الطلب</button>
 </div>
 
 <script>
-const params=new URLSearchParams(location.search);
-const shopId=Number(params.get("id"))||1;
-
 const shops={
 1:{name:"مطعم الذوق الشامي",icon:"🍽️"},
 2:{name:"ماركت الحارة",icon:"🛒"},
@@ -101,29 +96,47 @@ const menu={
 ]
 };
 
+const params=new URLSearchParams(location.search);
+const shopId=Number(params.get("id"))||1;
 const shop=shops[shopId]||shops[1];
-const items=menu[shopId]||menu[1];
-let cart=[];
+const products=menu[shopId]||menu[1];
+
+let cart=JSON.parse(localStorage.getItem("ordarna_cart")||"[]");
+const savedShop=localStorage.getItem("ordarna_shop_id");
+
+if(savedShop!==String(shopId)){
+cart=[];
+localStorage.setItem("ordarna_cart","[]");
+}
+
+localStorage.setItem("ordarna_shop_id",String(shopId));
+localStorage.setItem("ordarna_shop_name",shop.name);
 
 document.getElementById("shopName").textContent=shop.name;
 document.getElementById("shopIcon").textContent=shop.icon;
 
+function saveCart(){
+localStorage.setItem("ordarna_cart",JSON.stringify(cart));
+updateCount();
+}
+
 function render(){
-document.getElementById("products").innerHTML=items.map(p=>`
+document.getElementById("products").innerHTML=products.map(p=>`
 <div class="product">
 <div class="photo">${p.icon}</div>
 <h3>${p.name}</h3>
 <div class="price">${p.price} ل.س</div>
-<button onclick="add(${p.id})">＋ أضف للسلة</button>
+<button onclick="addProduct(${p.id})">＋ أضف للسلة</button>
 </div>`).join("");
+updateCount();
 }
 
-function add(id){
-const p=items.find(x=>x.id===id);
+function addProduct(id){
+const p=products.find(x=>x.id===id);
 const existing=cart.find(x=>x.id===id);
 if(existing)existing.qty++;
 else cart.push({...p,qty:1});
-updateCount();
+saveCart();
 }
 
 function updateCount(){
@@ -131,11 +144,12 @@ document.getElementById("count").textContent=
 cart.reduce((sum,p)=>sum+p.qty,0);
 }
 
-function showCart(){
-if(!cart.length){alert("السلة فارغة");return;}
-let total=cart.reduce((sum,p)=>sum+p.price*p.qty,0);
-let details=cart.map(p=>p.name+" × "+p.qty).join("\n");
-alert("محتويات السلة:\n"+details+"\n\nالمجموع: "+total+" ل.س");
+function goCheckout(){
+if(!cart.length){
+alert("السلة فارغة، أضف صنفاً أولاً");
+return;
+}
+location.href="checkout.html";
 }
 
 render();
