@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدير Ordarna</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui}body{margin:0;background:#FFF8F0;color:#222}
+header{background:#FF6B35;color:#fff;padding:16px;font-size:20px;font-weight:800;position:sticky;top:0}
+nav{display:flex;gap:8px;overflow:auto;padding:12px;background:#fff;position:sticky;top:58px}
+nav button{border:0;background:#FFF1E8;padding:10px 16px;border-radius:99px;white-space:nowrap;cursor:pointer;font-weight:700}
+nav button.on{background:#FF6B35;color:#fff}
+main{padding:14px;max-width:900px;margin:auto}
+.box{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 3px 12px #0001}
+input,select{width:100%;padding:12px;margin:5px 0;border:1px solid #eee;border-radius:11px}
+.btn{background:#FF6B35;color:#fff;border:0;width:100%;padding:14px;border-radius:12px;font-weight:800;cursor:pointer}
+.row{display:flex;gap:10px;align-items:center;border-bottom:1px solid #f2f2f2;padding:10px 0}
+.grow{flex:1}.muted{color:#888;font-size:13px}
+.del{background:#fee;color:#c00;border:0;border-radius:9px;padding:8px 12px;cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#fff;border-radius:16px;padding:18px;text-align:center}
+.stat b{font-size:24px;color:#FF6B35;display:block}
+select.sm{width:auto;padding:7px;margin:2px}
+</style></head><body>
+<div id="login" style="padding:20px;max-width:420px;margin:60px auto">
+<div class="box"><h2>🔐 مدير Ordarna</h2>
+<input id="pass" type="password" placeholder="كلمة السر">
+<button class="btn" onclick="enter()">دخول</button></div></div>
+
+<div id="app" style="display:none">
+<header>⚙️ لوحة مدير Ordarna</header>
+<nav id="nav"></nav><main id="main"></main></div>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,collection,addDoc,deleteDoc,doc,updateDoc,setDoc,onSnapshot}
+from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const db=getFirestore(initializeApp({apiKey:"AIzaSyDA1V9rwsKA6kLRSqvIMSzyzfyZICr5R0Q",
+authDomain:"ordarna-cfb14.firebaseapp.com",projectId:"ordarna-cfb14",
+storageBucket:"ordarna-cfb14.firebasestorage.app",messagingSenderId:"366955438204",
+appId:"1:366955438204:web:cc8bc31293cb3f269a29f9"}));
+const $=i=>document.getElementById(i),fmt=n=>Number(n||0).toLocaleString()+" ل.س";
+let D={restaurants:[],menu:[],orders:[],captains:[],customers:[],zones:[],coupons:[],banners:[]};
+let cur="dash";
+const CFG={
+restaurants:{t:"🏪 المطاعم",f:[["name","اسم المطعم"],["phone","رقم الموبايل"],["addr","العنوان"],["cat","نوع الأكل"],["img","رابط الصورة"],["commission","العمولة %","number"],["hours","أوقات الدوام"]],show:r=>`${r.cat||""} • عمولة ${r.commission||0}% • ${r.active==false?"⛔ موقوف":"✅ شغال"}`,tog:"active"},
+menu:{t:"🍔 الوجبات",f:[["name","اسم الوجبة"],["restaurant","اسم المطعم"],["desc","الوصف"],["price","السعر","number"],["cat","التصنيف"],["img","رابط الصورة"]],show:r=>`${r.restaurant||""} • ${r.cat||""} • ${fmt(r.price)} • ${r.active==false?"⛔ موقوفة":"✅ متاحة"}`,tog:"active"},
+captains:{t:"🛵 الكباتن",f:[["name","اسم الكابتن"],["phone","رقم الموبايل"],["vehicle","الوسيلة: موتور/سيارة"]],show:r=>`${r.phone||""} • ${r.vehicle||""} • ${r.status||"متاح"} • كاش معو: ${fmt(r.cash)}`,tog:null},
+customers:{t:"👤 الزبائن",f:[["name","الاسم"],["phone","رقم الموبايل"],["addr","العنوان"]],show:r=>`${r.phone||""} • ${r.addr||""} • ${r.blocked?"⛔ محظور":"✅ طبيعي"}`,tog:"blocked"},
+zones:{t:"📍 مناطق التوصيل",f:[["name","اسم المنطقة"],["fee","أجرة التوصيل","number"],["min","الحد الأدنى للطلب","number"]],show:r=>`توصيل ${fmt(r.fee)} • حد أدنى ${fmt(r.min)}`},
+coupons:{t:"🎟️ الكوبونات",f:[["name","كود الكوبون"],["discount","نسبة الخصم %","number"],["min","الحد الأدنى","number"]],show:r=>`خصم ${r.discount||0}% • حد أدنى ${fmt(r.min)} • ${r.active==false?"⛔ موقوف":"✅ شغال"}`,tog:"active"},
+banners:{t:"📢 البنرات والعروض",f:[["name","عنوان العرض"],["img","رابط الصورة"],["link","رابط أو اسم مطعم"]],show:r=>r.link||""}};
+const TABS=[["dash","📊 المعلومات"],["restaurants","🏪 المطاعم"],["menu","🍔 الوجبات"],
+["orders","🧾 الطلبات"],["captains","🛵 الكباتن"],["customers","👤 الزبائن"],
+["finance","💰 المال"],["zones","📍 المناطق"],["marketing","🎟️ التسويق"],["settings","⚙️ الإعدادات"]];
+
+window.enter=()=>{if($("pass").value!=="1234")return alert("كلمة السر غلط");
+$("login").style.display="none";$("app").style.display="block";draw();};
+window.go=k=>{cur=k;draw()};
+window.add=async c=>{let o={active:true,blocked:false,time:Date.now()};
+CFG[c].f.forEach(([k,,ty])=>o[k]=ty=="number"?Number($("f_"+k).value||0):$("f_"+k).value);
+if(!o.name)return alert("الاسم مطلوب");
+await addDoc(collection(db,c),o);draw();};
+window.del=async(c,id)=>{if(confirm("حذف نهائي؟"))await deleteDoc(doc(db,c,id))};
+window.tog=async(c,id,k,v)=>await updateDoc(doc(db,c,id),{[k]:!v});
+window.setF=async(c,id,k,v)=>await updateDoc(doc(db,c,id),{[k]:v});
+window.saveSet=async()=>{await setDoc(doc(db,"settings","main"),
+{appName:$("s_name").value,currency:$("s_cur").value,support:$("s_sup").value,
+commission:Number($("s_com").value||15),maintenance:$("s_maint").checked});
+alert("انحفظت الإعدادات ✅")};
+
+Object.keys(D).forEach(c=>onSnapshot(collection(db,c),s=>{
+D[c]=s.docs.map(d=>({id:d.id,...d.data()}));if($("app").style.display!="none")draw();}));
+let SET={};onSnapshot(doc(db,"settings","main"),s=>{SET=s.data()||{};if(cur=="settings")draw()});
+
+function list(c){const g=CFG[c];return `<div class="box"><h3>➕ إضافة</h3>
+${g.f.map(([k,p,ty])=>`<input id="f_${k}" type="${ty||"text"}" placeholder="${p}">`).join("")}
+<button class="btn" onclick="add('${c}')">إضافة</button></div>
+<div class="box">${D[c].length?D[c].map(r=>`<div class="row"><div class="grow">
+<b>${r.name||"بدون اسم"}</b><div class="muted">${g.show(r)}</div></div>
+${g.tog?`<button class="del" style="background:#FFF1E8;color:#FF6B35"
+onclick="tog('${c}','${r.id}','${g.tog}',${!!r[g.tog]})">${r[g.tog]?"إيقاف":"تفعيل"}</button>`:""}
+<button class="del" onclick="del('${c}','${r.id}')">حذف</button></div>`).join(""):"لسا ما في شي"}</div>`}
+
+function draw(){
+$("nav").innerHTML=TABS.map(([k,t])=>`<button class="${k==cur?"on":""}" onclick="go('${k}')">${t}</button>`).join("");
+let h="";
+if(cur=="dash"){const sales=D.orders.reduce((s,o)=>s+(o.total||0),0);
+h=`<div class="grid">
+<div class="stat"><b>${fmt(sales)}</b>إجمالي المبيعات</div>
+<div class="stat"><b>${D.orders.length}</b>طلب</div>
+<div class="stat"><b>${D.restaurants.length}</b>مطعم</div>
+<div class="stat"><b>${D.captains.length}</b>كابتن</div>
+<div class="stat"><b>${D.customers.length}</b>زبون</div>
+<div class="stat"><b>${D.orders.filter(o=>o.status=="جديد").length}</b>طلب جديد</div></div>`}
+else if(cur=="orders"){h=D.orders.length?[...D.orders].sort((a,b)=>(b.time||0)-(a.time||0)).map(o=>`
+<div class="box"><b>${o.status||"جديد"}</b> • ${o.restaurant||""}<br>
+<b>${o.name||""}</b> <a href="tel:${o.phone}">${o.phone||""}</a>
+<div class="muted">${o.addr||""}</div>
+<div>${(o.items||[]).map(i=>i.name+" × "+i.qty).join("، ")}</div><b>${fmt(o.total)}</b><br>
+<select class="sm" onchange="setF('orders','${o.id}','status',this.value)">
+${["جديد","مقبول","قيد التحضير","جاهز","بالطريق","تم التسليم","ملغي"].map(v=>`<option ${v==o.status?"selected":""}>${v}</option>`).join("")}</select>
+<select class="sm" onchange="setF('orders','${o.id}','captain',this.value)">
+<option value="">بدون كابتن</option>
+${D.captains.map(c=>`<option ${c.name==o.captain?"selected":""}>${c.name}</option>`).join("")}</select>
+</div>`).join(""):'<div class="box">ما في طلبات لسا</div>'}
+else if(cur=="finance"){const sales=D.orders.filter(o=>o.status=="تم التسليم").reduce((s,o)=>s+(o.total||0),0);
+const com=SET.commission||15;
+h=`<div class="grid"><div class="stat"><b>${fmt(sales)}</b>مبيعات مسلمة</div>
+<div class="stat"><b>${fmt(sales*com/100)}</b>عمولتك ${com}%</div>
+<div class="stat"><b>${fmt(sales*(100-com)/100)}</b>مستحقات المطاعم</div>
+<div class="stat"><b>${D.orders.length}</b>كل الطلبات</div></div>
+<div class="box"><h3>حساب كل مطعم</h3>${D.restaurants.map(r=>{
+const s=D.orders.filter(o=>o.restaurant==r.name&&o.status=="تم التسليم").reduce((a,o)=>a+(o.total||0),0);
+const c=r.commission||com;return `<div class="row"><div class="grow"><b>${r.name}</b>
+<div class="muted">مبيعات ${fmt(s)} • عمولتك ${fmt(s*c/100)}</div></div><b>${fmt(s*(100-c)/100)}</b></div>`}).join("")||"ما في مطاعم"}</div>`}
+else if(cur=="marketing"){h="<h3>الكوبونات</h3>"+list("coupons")+"<h3>البنرات</h3>"+list("banners")}
+else if(cur=="settings"){h=`<div class="box"><h3>⚙️ إعدادات البرنامج</h3>
+<input id="s_name" placeholder="اسم البرنامج" value="${SET.appName||"Ordarna"}">
+<input id="s_cur" placeholder="العملة" value="${SET.currency||"ل.س"}">
+<input id="s_sup" placeholder="رقم الدعم" value="${SET.support||""}">
+<input id="s_com" type="number" placeholder="العمولة الافتراضية %" value="${SET.commission||15}">
+<label><input type="checkbox" id="s_maint" style="width:auto" ${SET.maintenance?"checked":""}> وضع الصيانة (إيقاف الطلبات)</label>
+<button class="btn" onclick="saveSet()">حفظ</button></div>`}
+else h=list(cur);
+$("main").innerHTML=h;}
+</script></body></html>
