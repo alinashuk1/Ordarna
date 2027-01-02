@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087f5b">
+<title>المحل | أوردرنا</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f6;color:#19352b;font-family:Tahoma,Arial}
+header{background:#087f5b;color:white;padding:17px}
+header a{color:white;text-decoration:none}
+main{max-width:750px;margin:auto;padding:16px}
+.banner{background:#e2f4e9;border-radius:18px;padding:22px;text-align:center}
+.banner .emoji{font-size:55px}
+.banner h1{margin:10px 0}
+.muted{color:#718078;font-size:13px}
+h2{font-size:19px;margin-top:25px}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product{background:white;border:1px solid #e6eee9;border-radius:15px;padding:14px}
+.product .photo{height:90px;background:#edf6f0;border-radius:12px;display:grid;place-items:center;font-size:40px}
+.product h3{font-size:15px;margin:12px 0 7px}
+.price{font-weight:bold;color:#087f5b}
+.product button{width:100%;margin-top:12px;background:#087f5b;color:white;border:0;border-radius:10px;padding:11px}
+.cart{position:sticky;bottom:0;background:white;padding:13px;border-top:1px solid #ddd;display:flex;justify-content:space-between;align-items:center}
+.cart button{background:#087f5b;color:white;border:0;padding:12px 18px;border-radius:10px}
+@media(max-width:390px){.products{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<a href="index.html">← العودة إلى أوردرنا</a>
+</header>
+
+<main>
+<section class="banner">
+<div class="emoji" id="shopIcon">🍽️</div>
+<h1 id="shopName">مطعم الذوق الشامي</h1>
+<p class="muted">أهلاً بك! اختر الأصناف التي ترغب بها.</p>
+</section>
+
+<h2>قائمة الأصناف</h2>
+<div class="products" id="products"></div>
+</main>
+
+<div class="cart">
+<div>🛒 <span id="count">0</span> صنف</div>
+<button onclick="showCart()">عرض السلة</button>
+</div>
+
+<script>
+const params=new URLSearchParams(location.search);
+const shopId=Number(params.get("id"))||1;
+
+const shops={
+1:{name:"مطعم الذوق الشامي",icon:"🍽️"},
+2:{name:"ماركت الحارة",icon:"🛒"},
+3:{name:"مخبز التنور",icon:"🥐"},
+4:{name:"برغر هاوس",icon:"🍔"},
+5:{name:"خيرات الطبيعة",icon:"🥑"},
+6:{name:"حلويات زمان",icon:"🍰"}
+};
+
+const menu={
+1:[
+{id:101,name:"شاورما دجاج",price:120,icon:"🌯"},
+{id:102,name:"فروج مشوي",price:350,icon:"🍗"},
+{id:103,name:"وجبة كباب",price:280,icon:"🍢"},
+{id:104,name:"بطاطا مقلية",price:80,icon:"🍟"}
+],
+2:[
+{id:201,name:"مياه معدنية",price:15,icon:"💧"},
+{id:202,name:"حليب",price:35,icon:"🥛"},
+{id:203,name:"أرز",price:65,icon:"🍚"},
+{id:204,name:"زيت نباتي",price:90,icon:"🫗"}
+],
+3:[
+{id:301,name:"خبز عربي",price:10,icon:"🫓"},
+{id:302,name:"كرواسون",price:30,icon:"🥐"},
+{id:303,name:"مناقيش",price:45,icon:"🫓"},
+{id:304,name:"كعك",price:25,icon:"🥯"}
+],
+4:[
+{id:401,name:"برغر لحم",price:180,icon:"🍔"},
+{id:402,name:"برغر دجاج",price:150,icon:"🍔"},
+{id:403,name:"بطاطا",price:60,icon:"🍟"},
+{id:404,name:"وجبة أطفال",price:130,icon:"🍟"}
+],
+5:[
+{id:501,name:"تفاح",price:40,icon:"🍎"},
+{id:502,name:"موز",price:35,icon:"🍌"},
+{id:503,name:"برتقال",price:30,icon:"🍊"},
+{id:504,name:"خيار",price:20,icon:"🥒"}
+],
+6:[
+{id:601,name:"كنافة",price:150,icon:"🍮"},
+{id:602,name:"بقلاوة",price:180,icon:"🍯"},
+{id:603,name:"معمول",price:90,icon:"🍪"},
+{id:604,name:"هريسة",price:70,icon:"🍰"}
+]
+};
+
+const shop=shops[shopId]||shops[1];
+const items=menu[shopId]||menu[1];
+let cart=[];
+
+document.getElementById("shopName").textContent=shop.name;
+document.getElementById("shopIcon").textContent=shop.icon;
+
+function render(){
+document.getElementById("products").innerHTML=items.map(p=>`
+<div class="product">
+<div class="photo">${p.icon}</div>
+<h3>${p.name}</h3>
+<div class="price">${p.price} ل.س</div>
+<button onclick="add(${p.id})">＋ أضف للسلة</button>
+</div>`).join("");
+}
+
+function add(id){
+const p=items.find(x=>x.id===id);
+const existing=cart.find(x=>x.id===id);
+if(existing)existing.qty++;
+else cart.push({...p,qty:1});
+updateCount();
+}
+
+function updateCount(){
+document.getElementById("count").textContent=
+cart.reduce((sum,p)=>sum+p.qty,0);
+}
+
+function showCart(){
+if(!cart.length){alert("السلة فارغة");return;}
+let total=cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+let details=cart.map(p=>p.name+" × "+p.qty).join("\n");
+alert("محتويات السلة:\n"+details+"\n\nالمجموع: "+total+" ل.س");
+}
+
+render();
+</script>
+</body>
+</html>
