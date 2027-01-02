@@ -125,5 +125,26 @@ function removeItem(i){
 
 renderShops();
 </script>
+ <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDA1V9rwsKA6kLRSqvIMSzyzfyZICr5R0Q",
+  authDomain: "ordarna-cfb14.firebaseapp.com",
+  projectId: "ordarna-cfb14",
+  storageBucket: "ordarna-cfb14.firebasestorage.app",
+  messagingSenderId: "366955438204",
+  appId: "1:366955438204:web:cc8bc31293cb3f269a29f9"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+window.db = db;
+
+addDoc(collection(db, "test"), { msg: "اشتغل الربط", time: Date.now() })
+  .then(() => alert("تم الربط بنجاح ✅"))
+  .catch(e => alert("خطأ: " + e.message));
+</script> 
 </body>
 </html>
