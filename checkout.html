@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087f5b">
+<title>تأكيد الطلب | أوردرنا</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f6;color:#19352b;font-family:Tahoma,Arial}
+header{background:#087f5b;color:white;padding:18px}
+main{max-width:650px;margin:auto;padding:17px}
+.card{background:white;border-radius:16px;padding:17px;margin-bottom:15px}
+h2{font-size:18px;margin-top:0}
+input,textarea,select{width:100%;padding:13px;border:1px solid #dce7df;border-radius:10px;margin:7px 0 14px;font:inherit}
+textarea{min-height:85px;resize:vertical}
+label{font-size:14px;font-weight:bold}
+button{width:100%;padding:14px;border:0;border-radius:11px;background:#087f5b;color:white;font-size:16px;font-weight:bold}
+.item{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eee;font-size:14px}
+.total{font-size:19px;font-weight:bold;color:#087f5b;margin:15px 0}
+.note{font-size:12px;color:#718078;line-height:1.7}
+</style>
+</head>
+<body>
+<header>← إتمام الطلب - أوردرنا</header>
+<main>
+<section class="card">
+<h2>🛒 ملخص الطلب</h2>
+<div id="items"></div>
+<div class="total" id="total"></div>
+</section>
+
+<form id="orderForm">
+<section class="card">
+<h2>👤 معلومات الزبون</h2>
+<label>الاسم الكامل</label>
+<input id="name" required placeholder="اكتب اسمك">
+
+<label>رقم الهاتف</label>
+<input id="phone" type="tel" required placeholder="رقم الهاتف">
+
+<label>المنطقة</label>
+<input id="area" required placeholder="اسم المنطقة">
+
+<label>العنوان بالتفصيل</label>
+<textarea id="address" required placeholder="الشارع، البناء، الطابق، أقرب نقطة دالة"></textarea>
+</section>
+
+<section class="card">
+<h2>💳 طريقة الدفع</h2>
+<select id="payment" required>
+<option value="">اختر طريقة الدفع</option>
+<option value="cash">كاش عند الاستلام</option>
+<option value="shamcash">شام كاش</option>
+</select>
+<p class="note">اختيار شام كاش هنا تجريبي، ولن يتم تحويل أي مبلغ تلقائياً قبل ربط خدمة الدفع.</p>
+</section>
+
+<button type="submit">تأكيد الطلب</button>
+</form>
+<p class="note">هذه نسخة تجريبية: الطلب يُحفظ على هذا الجهاز فقط، ولا يصل إلى المدير قبل ربط Firebase.</p>
+</main>
+
+<script>
+const cart=JSON.parse(localStorage.getItem("ordarna_cart")||"[]");
+const items=document.getElementById("items");
+const totalBox=document.getElementById("total");
+
+function render(){
+if(!cart.length){
+items.innerHTML="<p>السلة فارغة. ارجع واختر الأصناف أولاً.</p>";
+document.querySelector("button[type=submit]").disabled=true;
+return;
+}
+let total=0;
+items.innerHTML=cart.map(p=>{
+const line=p.price*p.qty;
+total+=line;
+return `<div class="item"><span>${p.name} × ${p.qty}</span><b>${line} ل.س</b></div>`;
+}).join("");
+totalBox.textContent="المجموع: "+total+" ل.س";
+}
+render();
+
+document.getElementById("orderForm").addEventListener("submit",function(e){
+e.preventDefault();
+if(!cart.length){alert("السلة فارغة");return;}
+
+const order={
+number:"ORD-"+Date.now(),
+items:cart,
+customer:{
+name:document.getElementById("name").value.trim(),
+phone:document.getElementById("phone").value.trim(),
+area:document.getElementById("area").value.trim(),
+address:document.getElementById("address").value.trim()
+},
+payment:document.getElementById("payment").value,
+createdAt:new Date().toISOString(),
+status:"بانتظار الربط بالمدير"
+};
+
+localStorage.setItem("ordarna_test_order",JSON.stringify(order));
+localStorage.removeItem("ordarna_cart");
+alert("تم حفظ طلبك التجريبي على هذا الجهاز. رقم الطلب: "+order.number);
+});
+</script>
+</body>
+</html>
